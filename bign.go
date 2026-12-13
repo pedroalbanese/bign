@@ -1,19 +1,18 @@
 package bign
 
 import (
-    "io"
-    "hash"
-    "bytes"
-    "errors"
-    "math/big"
-    "crypto"
-    "crypto/rand"
-    "crypto/elliptic"
+	"bytes"
+	"crypto"
+	"crypto/elliptic"
+	"crypto/rand"
+	"errors"
+	"hash"
+	"io"
+	"math/big"
 
-    "golang.org/x/crypto/cryptobyte"
-    "golang.org/x/crypto/cryptobyte/asn1"
-
-    "github.com/pedroalbanese/belt/hash/belt"
+	"github.com/pedroalbanese/belt/hash/belt"
+	"golang.org/x/crypto/cryptobyte"
+	cryptobyte_asn1 "golang.org/x/crypto/cryptobyte/asn1"
 )
 
 /*
@@ -33,11 +32,11 @@ import (
  */
 
 var (
-    ErrAdata              = errors.New("bign: invalid adata")
-    ErrPrivateKey         = errors.New("bign: invalid PrivateKey")
-    ErrParametersNotSetUp = errors.New("bign: parameters not set up before generating key")
-    ErrInvalidASN1        = errors.New("bign: invalid ASN.1")
-    ErrInvalidSignerOpts  = errors.New("bign: opts must be *SignerOpts")
+    ErrAdata              = errors.New("go-cryptobin/bign: invalid adata")
+    ErrPrivateKey         = errors.New("go-cryptobin/bign: invalid PrivateKey")
+    ErrParametersNotSetUp = errors.New("go-cryptobin/bign: parameters not set up before generating key")
+    ErrInvalidASN1        = errors.New("go-cryptobin/bign: invalid ASN.1")
+    ErrInvalidSignerOpts  = errors.New("go-cryptobin/bign: opts must be *SignerOpts")
 )
 
 var (
@@ -69,7 +68,7 @@ func (opts *SignerOpts) GetAdata() []byte {
     return opts.Adata
 }
 
-// ec-gdsa PublicKey
+// bign PublicKey
 type PublicKey struct {
     elliptic.Curve
 
@@ -98,7 +97,7 @@ func (pub *PublicKey) Verify(msg, sign []byte, opts crypto.SignerOpts) (bool, er
     return Verify(pub, opt.GetHash(), msg, opt.GetAdata(), sign), nil
 }
 
-// ec-gdsa PrivateKey
+// bign PrivateKey
 type PrivateKey struct {
     PublicKey
 
@@ -152,7 +151,7 @@ func NewPrivateKey(curve elliptic.Curve, k []byte) (*PrivateKey, error) {
 
     n := new(big.Int).Sub(curve.Params().N, one)
     if d.Cmp(n) >= 0 {
-        return nil, errors.New("cryptobin/bign: privateKey's D is overflow")
+        return nil, errors.New("go-cryptobin/bign: privateKey's D is overflow")
     }
 
     priv := new(PrivateKey)
@@ -175,7 +174,7 @@ func PrivateKeyTo(key *PrivateKey) []byte {
 func NewPublicKey(curve elliptic.Curve, k []byte) (*PublicKey, error) {
     x, y := elliptic.Unmarshal(curve, k)
     if x == nil || y == nil {
-        return nil, errors.New("cryptobin/bign: incorrect public key")
+        return nil, errors.New("go-cryptobin/bign: incorrect public key")
     }
 
     pub := &PublicKey{
@@ -215,31 +214,27 @@ func Verify(pub *PublicKey, h Hasher, data, adata []byte, sig []byte) bool {
 }
 
 func encodeSignature(r, s *big.Int) ([]byte, error) {
-    var b cryptobyte.Builder
-    b.AddASN1(asn1.SEQUENCE, func(b *cryptobyte.Builder) {
-        b.AddASN1BigInt(r)
-        b.AddASN1BigInt(s)
-    })
-
-    return b.Bytes()
+	var b cryptobyte.Builder
+	b.AddASN1(cryptobyte_asn1.SEQUENCE, func(b *cryptobyte.Builder) {
+		b.AddASN1BigInt(r)
+		b.AddASN1BigInt(s)
+	})
+	return b.Bytes()
 }
 
 func parseSignature(sig []byte) (r, s *big.Int, err error) {
-    var inner cryptobyte.String
-    input := cryptobyte.String(sig)
-
-    r = new(big.Int)
-    s = new(big.Int)
-
-    if !input.ReadASN1(&inner, asn1.SEQUENCE) ||
-        !input.Empty() ||
-        !inner.ReadASN1Integer(r) ||
-        !inner.ReadASN1Integer(s) ||
-        !inner.Empty() {
-        return nil, nil, ErrInvalidASN1
-    }
-
-    return
+	var inner cryptobyte.String
+	input := cryptobyte.String(sig)
+	r = new(big.Int)
+	s = new(big.Int)
+	if !input.ReadASN1(&inner, cryptobyte_asn1.SEQUENCE) ||
+		!input.Empty() ||
+		!inner.ReadASN1Integer(r) ||
+		!inner.ReadASN1Integer(s) ||
+		!inner.Empty() {
+		return nil, nil, ErrInvalidASN1
+	}
+	return
 }
 
 // Sign data returns the Bytes encoded signature.
@@ -530,4 +525,3 @@ func randFieldElement(rand io.Reader, c elliptic.Curve) (k *big.Int, err error) 
         }
     }
 }
-
